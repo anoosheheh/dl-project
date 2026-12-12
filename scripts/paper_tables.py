@@ -59,10 +59,10 @@ def main_table() -> None:
 
 
 def seed_table() -> None:
+    # seeds only: the ensemble is scored on a different set of 2000 test galaxies, see main_comparison.csv
     files = {"seed0": RUNS / "transformer_flow_matching_full" / "metrics_fulltest.json",
              "seed1": RUNS / "transformer_flow_matching_full_seed1" / "metrics.json",
-             "seed2": RUNS / "transformer_flow_matching_full_seed2" / "metrics.json",
-             "ensemble": RUNS / "ensemble_fm" / "metrics.json"}
+             "seed2": RUNS / "transformer_flow_matching_full_seed2" / "metrics.json"}
     metrics = {"coverage_68": ("inner_slope", "coverage_68"), "coverage_95": ("inner_slope", "coverage_95"),
                "rmse": ("inner_slope", "rmse"), "accuracy": ("cusp_core", "accuracy"),
                "auc": ("cusp_core", "auc"), "confidently_wrong": ("cusp_core", "confidently_wrong")}
@@ -71,12 +71,11 @@ def seed_table() -> None:
     for split in SPLITS:
         for name, (group, key) in metrics.items():
             seeds = [data[s][split][group][key] for s in ("seed0", "seed1", "seed2")]
-            ens = data["ensemble"][split][group][key]
             rows.append([split, name, *(round(v, 4) for v in seeds), round(st.mean(seeds), 4),
-                         round(st.stdev(seeds), 4), round(ens, 4)])
+                         round(st.stdev(seeds), 4)])
     with open(TABLES / "seeds_summary.csv", "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["split", "metric", "seed0", "seed1", "seed2", "seed_mean", "seed_std", "ensemble"])
+        w.writerow(["split", "metric", "seed0", "seed1", "seed2", "seed_mean", "seed_std"])
         w.writerows(rows)
 
 

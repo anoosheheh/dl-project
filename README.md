@@ -14,8 +14,8 @@ All numbers below come from scripts that write them to files (paths in `docs/pap
 95% intervals. The figures, tables and summary files are in `outputs/` in this repository. Every decision rule was written down before the result it governs (`docs/protocol.md`).
 
 - **Calibrated:** on 2000 held-out simulated galaxies the 68% / 95% intervals of the slope contain the truth
-  69.4% / 95.2% of the time, and stay calibrated when the network's own prior is wrong (5 prior-shift tests)
-  and for a halo family never seen in training.
+  69.4% / 95.2% of the time. The network does not become overconfident when its own prior is wrong (5 prior-shift
+  tests) and stays calibrated for a halo family never seen in training.
 - **Better than standard fits:** significantly better coverage and error than MCMC fits of NFW, Burkert and a
   free-slope gNFW (given the true nuisance priors) and a Gaussian process, on the same galaxies. The fits'
   overconfidence comes mainly from the assumed shape; fixing M/L adds to it.
