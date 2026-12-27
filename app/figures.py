@@ -18,10 +18,16 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 plt.rcParams.update({"font.size": 10, "axes.titlesize": 11, "axes.labelsize": 10, "xtick.labelsize": 9,
                      "ytick.labelsize": 9, "legend.fontsize": 8.5})  # app panels sit side by side, slide sizes are too big
-# palette only, as in the slides: the network in sage, calls core blue / cusp lavender, violet as a fill
-C = {"model": SPACE["sage"], "observed": SPACE["lavender"], "gas": SPACE["blue"], "stars": SPACE["sage"],
-     "truth": SPACE["sage"], "muted": SPACE["sage"] + "99", "core": SPACE["blue"], "cusp": SPACE["lavender"],
-     "zone": SPACE["violet"], "nfw": SPACE["lavender"], "burkert": SPACE["blue"]}
+# palette only, as in the slides: the network in sage, data and truth in white, calls core blue / cusp lavender.
+# blue is too dark for thin lines on the dark background, so it is only used for filled zones.
+W, W_SOFT, W_MUTED = "#FFFFFF", "#FFFFFFDB", "#FFFFFF99"
+C = {"model": SPACE["sage"], "observed": W, "gas": W_MUTED, "stars": W_MUTED,
+     "truth": W, "muted": W_MUTED, "core": SPACE["blue"], "cusp": SPACE["lavender"],
+     "zone": "#FFFFFF0F", "nfw": SPACE["lavender"], "burkert": W}
+# soft white text and ticks, sage titles: sage everywhere made the panels hard to read
+plt.rcParams.update({"text.color": W_SOFT, "axes.labelcolor": W_SOFT, "xtick.labelcolor": W_SOFT,
+                     "ytick.labelcolor": W_SOFT, "xtick.color": W_MUTED, "ytick.color": W_MUTED,
+                     "axes.edgecolor": W_MUTED, "axes.titlecolor": SPACE["sage"]})
 SIZE = (5.2, 3.5)
 # same canvas and same axes box for all four panels, so they line up when shown side by side.
 # keep enough left room for the log density labels (10^8) and bottom room for the x label.
@@ -51,10 +57,10 @@ def rotation_curve(s: dict):
     ax.fill_between(r, c["lo68"], c["hi68"], color=C["model"], alpha=0.35, lw=0, label="model, 68%")
     sq = lambda v: v * np.abs(v)
     root = lambda v2: np.sign(v2) * np.sqrt(np.abs(v2))
-    ax.plot(r, root(sq(s["v_gas"])), color=C["gas"], lw=1.2, ls="--", label="gas")
+    ax.plot(r, root(sq(s["v_gas"])), color=C["gas"], lw=1.2, ls=":", label="gas")
     ax.plot(r, root(s["ml_disk"] * sq(s["v_disk"])), color=C["stars"], lw=1.2, ls="--", label="stellar disk")
     if np.any(s["v_bulge"] != 0):
-        ax.plot(r, root(s["ml_bulge"] * sq(s["v_bulge"])), color=C["stars"], lw=1.2, ls=":", label="bulge")
+        ax.plot(r, root(s["ml_bulge"] * sq(s["v_bulge"])), color=C["stars"], lw=1.2, ls="-.", label="bulge")
     ax.errorbar(r, s["v_obs"], yerr=s["e_v_obs"], fmt="o", ms=3.5, color=C["observed"], elinewidth=0.8, label="observed")
     ax.set_xlabel("radius (kpc)")
     ax.set_ylabel("rotation velocity (km/s)")
@@ -96,8 +102,8 @@ def slope_profile(s: dict):
     fig, ax = _fig()
     _shade_data(ax, s)
     g, r = s["slope"], s["r_grid"]
-    ax.axhspan(0, CORE_MAX_SLOPE, color=C["core"], alpha=0.3, lw=0)
-    ax.axhspan(CUSP_MIN_SLOPE, 3.5, color=C["cusp"], alpha=0.12, lw=0)
+    ax.axhspan(0, CORE_MAX_SLOPE, color=C["core"], alpha=0.35, lw=0)
+    ax.axhspan(CUSP_MIN_SLOPE, 3.5, color=C["cusp"], alpha=0.25, lw=0)
     ax.fill_between(r, g["lo95"], g["hi95"], color=C["model"], alpha=0.18, lw=0)
     ax.fill_between(r, g["lo68"], g["hi68"], color=C["model"], alpha=0.35, lw=0)
     ax.plot(r, g["median"], color=C["model"], lw=1.8, label="inferred")
@@ -118,17 +124,21 @@ def slope_distribution(s: dict, fits: dict | None = None):
     """posterior of the slope at 0.5 kpc, with the core and cusp ranges and the quick formula fits."""
     fig, ax = _fig()
     bins = np.linspace(0, 2.5, 51)
-    ax.axvspan(0, CORE_MAX_SLOPE, color=C["core"], alpha=0.3, lw=0)
-    ax.axvspan(CUSP_MIN_SLOPE, 2.5, color=C["cusp"], alpha=0.12, lw=0)
-    ax.hist(s["slopes"], bins=bins, density=True, color=C["model"], alpha=0.75, label="network (calibrated)")
+    ax.axvspan(0, CORE_MAX_SLOPE, color=C["core"], alpha=0.35, lw=0)
+    ax.axvspan(CUSP_MIN_SLOPE, 2.5, color=C["cusp"], alpha=0.25, lw=0)
+    counts, _, _ = ax.hist(s["slopes"], bins=bins, density=True, color=C["model"], alpha=0.75, label="our model")
     for name, fit in (fits or {}).items():  # nfw in the cusp colour, burkert in the core colour
         ax.hist(np.clip(fit["slopes"], 0, 2.5), bins=bins, density=True, histtype="step", lw=1.6, color=C[name],
                 label=f"{name.upper() if name == 'nfw' else name.capitalize()} fit")
     if "truth" in s:
         ax.axvline(s["truth"]["slope_05"], color=C["truth"], ls="--", lw=1.4, label="true")
     ax.set_xlim(0, 2.5)
+    ax.set_ylim(0, counts.max() * 1.35)  # the formula fits are spikes; keep our guesses readable
+    ax.set_yticks([])
+    ax.text(0.03, counts.max() * 1.25, "core", color=W_SOFT, ha="left", fontsize=9)
+    ax.text(1.65, counts.max() * 1.25, "cusp", color=W_SOFT, ha="center", fontsize=9)
     ax.set_xlabel("density slope at 0.5 kpc")
-    ax.set_ylabel("probability density")
+    ax.set_ylabel("number of guesses")
     ax.set_title("core or cusp?")
-    ax.legend(loc="upper right")
+    ax.legend(loc="center right")
     return fig

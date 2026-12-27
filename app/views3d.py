@@ -17,7 +17,7 @@ from cuspcore.simulator.theta import IDX
 
 # palette only, no colour scales: the point density itself shows the profile
 BG, VIOLET, BLUE, LAVENDER, SAGE = "#23201B", "#3F2646", "#34369B", "#7C67A0", "#C8C693"
-INK, MUTED = SAGE, "rgba(200,198,147,0.6)"
+INK, MUTED = "rgba(255,255,255,0.86)", "rgba(255,255,255,0.6)"
 FONT = dict(family="Space Grotesk, sans-serif", color=INK)
 
 
@@ -37,10 +37,10 @@ def halo_points(r_grid: np.ndarray, rho: np.ndarray, r_max: float, n: int, rng: 
 def _layout(fig: go.Figure, title: str, axes: dict) -> go.Figure:
     axis = lambda t: dict(title=t, backgroundcolor=BG, gridcolor=VIOLET, zerolinecolor=VIOLET,
                           color=MUTED, showbackground=True)
-    fig.update_layout(title=dict(text=title, font=dict(size=16, **FONT)), paper_bgcolor=BG, font=FONT,
+    fig.update_layout(title=dict(text=title, font=dict(size=16, family=FONT["family"], color=SAGE)), paper_bgcolor=BG, font=FONT,
                       scene=dict(xaxis=axis(axes["x"]), yaxis=axis(axes["y"]), zaxis=axis(axes["z"]),
                                  bgcolor=BG, aspectmode=axes.get("aspect", "cube")),
-                      legend=dict(bgcolor="rgba(0,0,0,0)", font=FONT), margin=dict(l=0, r=0, t=40, b=0), height=560)
+                      legend=dict(bgcolor="rgba(0,0,0,0)", font=FONT, x=0, y=1), margin=dict(l=0, r=0, t=10 if not title else 40, b=0), height=520)
     return fig
 
 
@@ -48,7 +48,7 @@ def halo_figure(s: dict, n: int = 6000, seed: int = 0, r_max: float = 3.0) -> go
     """the inner r_max kpc, where cusp or core is decided; further out every halo looks alike."""
     rng = np.random.default_rng(seed)
     fig = go.Figure()
-    halos = [("inferred halo (posterior median)", s["density"]["median"], True, LAVENDER)]
+    halos = [("dark matter (inner 3 kpc)", s["density"]["median"], True, LAVENDER)]
     if "truth" in s:
         halos.append(("true halo", s["truth"]["density"], "legendonly", SAGE))
     for name, rho, visible, colour in halos:
@@ -63,17 +63,17 @@ def halo_figure(s: dict, n: int = 6000, seed: int = 0, r_max: float = 3.0) -> go
     rr = np.repeat(s["r_obs"][inner][:, None], 40, axis=1)
     speed = np.repeat(s["curve"]["median"][inner][:, None], 40, axis=1)
     fig.add_trace(go.Scatter3d(x=(rr * np.cos(phi)).ravel(), y=(rr * np.sin(phi)).ravel(), z=np.zeros(rr.size),
-                               mode="markers", name="disk (observed radii)",
-                               marker=dict(size=3, color=BLUE, opacity=0.95),
+                               mode="markers", name="where we have data",
+                               marker=dict(size=3, color="#FFFFFF", opacity=0.6),
                                hovertemplate="r = %{customdata[0]:.2f} kpc, v = %{customdata[1]:.0f} km/s<extra></extra>",
                                customdata=np.column_stack([rr.ravel(), speed.ravel()])))
     t = np.linspace(0, 2 * np.pi, 120)
     fig.add_trace(go.Scatter3d(x=CLASSIFY_RADIUS_KPC * np.cos(t), y=CLASSIFY_RADIUS_KPC * np.sin(t), z=0 * t,
-                               mode="lines", name="0.5 kpc, where core or cusp is decided",
+                               mode="lines", name="0.5 kpc ring",
                                line=dict(color=SAGE, width=6)))
     lim = [-r_max, r_max]
     fig.update_layout(scene=dict(xaxis=dict(range=lim), yaxis=dict(range=lim), zaxis=dict(range=lim)))
-    return _layout(fig, f"inner {r_max:g} kpc of the dark matter halo: point density follows the inferred profile",
+    return _layout(fig, "",
                    {"x": "x (kpc)", "y": "y (kpc)", "z": "z (kpc)"})
 
 
@@ -82,7 +82,7 @@ def posterior_figure(s: dict) -> go.Figure:
     slope = inner_slope(theta)
     ml = theta[:, IDX["log10_ml_disk"]]
     dist = theta[:, IDX["log10_dist_factor"]]
-    groups = (("core (slope < 0.5)", slope < CORE_MAX_SLOPE, BLUE),
+    groups = (("core (slope < 0.5)", slope < CORE_MAX_SLOPE, SAGE),  # blue vanishes on the dark 3d background
               ("in between", (slope >= CORE_MAX_SLOPE) & (slope <= CUSP_MIN_SLOPE), MUTED),
               ("cusp (slope > 0.8)", slope > CUSP_MIN_SLOPE, LAVENDER))
     fig = go.Figure()
@@ -93,3 +93,41 @@ def posterior_figure(s: dict) -> go.Figure:
                                        hovertemplate="slope %{x:.2f}<br>log M/L %{y:.2f}<br>log distance factor %{z:.3f}<extra></extra>"))
     return _layout(fig, "every posterior draw: inner slope against disk M/L and distance",
                    {"x": "inner slope at 0.5 kpc", "y": "log disk M/L", "z": "log distance factor"})
+
+
+def _slice(r_grid: np.ndarray, rho: np.ndarray, r_max: float, n: int, rng: np.random.Generator, depth: float = 0.5):
+    """a thin slab through the centre of the halo, seen face on: x, y of the points with |z| < depth."""
+    xyz, _ = halo_points(r_grid, rho, r_max, n, rng)
+    keep = np.abs(xyz[:, 2]) < depth
+    return xyz[keep, 0], xyz[keep, 1]
+
+
+def compare_figure(s: dict, n: int = 9000, r_max: float = 3.0) -> go.Figure:
+    """this galaxy between a textbook cusp (nfw, r_s = 5 kpc) and a textbook core (burkert, r_0 = 2 kpc).
+    same number of points in each; the dots inside 0.5 kpc are highlighted."""
+    from plotly.subplots import make_subplots
+    r = s["r_grid"]
+    cusp = 1 / ((r / 5.0) * (1 + r / 5.0) ** 2)
+    core_ = 1 / ((1 + r / 2.0) * (1 + (r / 2.0) ** 2))
+    panels = (("a typical cusp", cusp), ("this galaxy", s["density"]["median"]), ("a typical core", core_))
+    fig = make_subplots(rows=1, cols=3, subplot_titles=[p[0] for p in panels], horizontal_spacing=0.04)
+    t = np.linspace(0, 2 * np.pi, 120)
+    for i, (_, rho) in enumerate(panels, start=1):
+        rng = np.random.default_rng(i)
+        x, y = _slice(r, rho, r_max, n, rng)
+        inner = np.hypot(x, y) < CLASSIFY_RADIUS_KPC
+        fig.add_trace(go.Scattergl(x=x[~inner], y=y[~inner], mode="markers", showlegend=False, hoverinfo="skip",
+                                   marker=dict(size=3, color=LAVENDER, opacity=0.6)), row=1, col=i)
+        fig.add_trace(go.Scattergl(x=x[inner], y=y[inner], mode="markers", showlegend=False, hoverinfo="skip",
+                                   marker=dict(size=3, color=SAGE, opacity=0.95)), row=1, col=i)
+        fig.add_trace(go.Scatter(x=CLASSIFY_RADIUS_KPC * np.cos(t), y=CLASSIFY_RADIUS_KPC * np.sin(t), mode="lines",
+                                 showlegend=False, hoverinfo="skip", line=dict(color="#FFFFFF", width=1.5)), row=1, col=i)
+        fig.add_annotation(text=f"{inner.mean():.0%} of dots inside the ring", x=0, y=-r_max * 1.12, showarrow=False,
+                           font=dict(family=FONT["family"], color=INK, size=13), row=1, col=i)
+        ax = dict(range=[-r_max * 1.05, r_max * 1.05], showticklabels=False, showgrid=False, zeroline=False)
+        fig.update_xaxes(**ax, row=1, col=i)
+        fig.update_yaxes(**ax, row=1, col=i, scaleanchor=f"x{'' if i == 1 else i}", scaleratio=1)
+        fig.update_yaxes(range=[-r_max * 1.25, r_max * 1.05], row=1, col=i)
+    fig.update_annotations(font=dict(family=FONT["family"], color=SAGE, size=16), selector=dict(y=1.0))
+    fig.update_layout(paper_bgcolor=BG, plot_bgcolor=BG, font=FONT, height=420, margin=dict(l=0, r=0, t=40, b=0))
+    return fig

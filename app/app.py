@@ -36,24 +36,27 @@ def css() -> str:
         for n, w in (("Regular", 400), ("Medium", 500), ("Bold", 700)))
     return faces + """
     html, body, [class*="css"], .stMarkdown, .stText, button, input, select, label {font-family:'Space Grotesk',sans-serif !important;}
-    h1, h2, h3 {font-family:'Space Grotesk',sans-serif !important; letter-spacing:-0.01em;}
+    h1, h2, h3 {font-family:'Space Grotesk',sans-serif !important; letter-spacing:-0.01em; color:#C8C693 !important;}
     .block-container {padding-top:1.6rem; max-width:1300px;}
     /* palette only: carbon #23201B, violet #3F2646, blue #34369B, lavender #7C67A0, sage #C8C693 */
     .hero h1 {font-size:2.5rem; font-weight:700; margin:0; color:#C8C693;}
-    .hero p {color:rgba(200,198,147,0.75); font-size:1.05rem; margin:0.3rem 0 1rem 0;}
-    /* every card has the same height and three fixed rows (label, value, note), so the rows line up across cards */
-    .card {background:#3F2646; border:1px solid rgba(124,103,160,0.35); border-radius:14px; padding:0.9rem 1.1rem; height:7rem;
-           box-sizing:border-box; display:flex; flex-direction:column;}
-    .card .k {color:rgba(200,198,147,0.6); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; line-height:1rem;}
-    .card .v {color:#C8C693; font-size:1.55rem; font-weight:600; line-height:2.4rem; height:2.4rem; margin-top:0.35rem;
+    .hero p {color:rgba(255,255,255,0.7); font-size:1.05rem; margin:0.3rem 0 1rem 0;}
+    /* calm, like the slides: no filled boxes, no rounded corners, one thin rule above each number */
+    [data-testid="stSidebar"] {background:#23201B; border-right:1px solid rgba(255,255,255,0.12);}
+    .card {border-top:1px solid rgba(255,255,255,0.18); padding:0.7rem 0 0 0; display:flex; flex-direction:column;}
+    .card .k {color:rgba(255,255,255,0.6); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; line-height:1rem;}
+    .card .v {color:rgba(255,255,255,0.92); font-size:1.55rem; font-weight:600; line-height:2.4rem; height:2.4rem; margin-top:0.35rem;
               display:flex; align-items:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-    .card .s {color:rgba(200,198,147,0.6); font-size:0.8rem; line-height:1.1rem; margin-top:auto;
+    .card .s {color:rgba(255,255,255,0.6); font-size:0.8rem; line-height:1.1rem; margin-top:0.15rem;
               white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-    .badge {display:inline-block; padding:0.1rem 0.85rem; border-radius:999px; font-weight:700; font-size:1.1rem; line-height:1.6rem;}
-    .core {background:#34369B; color:#C8C693;} .cusp {background:#7C67A0; color:#23201B;}
-    .undecided, .none {background:transparent; color:#C8C693; box-shadow:inset 0 0 0 1px rgba(200,198,147,0.6);}
-    .live {color:#7C67A0; font-size:0.85rem;}
-    .pre {color:rgba(200,198,147,0.6); font-size:0.8rem;}
+    .badge {font-weight:700; font-size:1.35rem; text-transform:uppercase; letter-spacing:0.04em; color:#C8C693;}
+    .step {display:flex; gap:1rem; align-items:flex-start; margin:2.2rem 0 0.6rem 0; min-height:6.5rem;}
+    .step .n {flex:none; width:2.2rem; height:2.2rem; border-radius:50%; background:#7C67A0; color:#23201B;
+              font-weight:700; display:flex; align-items:center; justify-content:center; margin-top:0.2rem;}
+    .step h3 {margin:0; padding:0; font-size:1.35rem;}
+    .step p {margin:0.25rem 0 0 0; color:rgba(255,255,255,0.75); max-width:52rem;}
+    .live, .pre {color:rgba(255,255,255,0.55); font-size:0.82rem; padding-top:1rem;}
+    [data-testid="stExpander"] details {border-radius:0; border-color:rgba(255,255,255,0.15);}
     """
 
 
@@ -92,6 +95,11 @@ def card(label: str, value: str, sub: str = "") -> str:
     return f"<div class='card'><div class='k'>{label}</div><div class='v'>{value}</div><div class='s'>{sub}</div></div>"
 
 
+def pct(p: float) -> str:
+    """rounded down, so a 94.8% chance never reads as the 95% needed for a call."""
+    return f"{int(np.floor(p * 100 + 1e-9))}%"
+
+
 def badge(call: str) -> str:
     return f"<span class='badge {call}'>{call}</span>"
 
@@ -113,100 +121,78 @@ with st.sidebar:
             st.session_state.seed += 1
         seed = st.session_state.seed
         st.caption(f"galaxy number {seed}, drawn from our simulator")
-    st.markdown("### Experiments")
+    st.markdown("### Experiment")
     r_min = st.slider("hide the data inside this radius (kpc)", 0.0, 3.0, 0.0, 0.1,
                       help="removes the innermost points and reruns the model: watch the answer become uncertain")
     with_fits = st.checkbox("compare with NFW and Burkert fits", value=True,
                             help="the quick fits many papers quote, each assuming one halo shape")
     st.markdown("---")
-    st.caption("Model: transformer encoder + flow matching, trained on 500,000 simulated galaxies, 3 seeds pooled. "
-               "Every change runs it live on this machine.")
+    st.caption("The model: a set transformer and flow matching, trained on 500,000 simulated galaxies. "
+               "Every change runs it live.")
 
-st.markdown("<div class='hero'><h1>Cusp or core?</h1><p>Live inference of a galaxy's dark matter profile from its "
-            "rotation curve, with honest uncertainty.</p></div>", unsafe_allow_html=True)
+st.markdown("<div class='hero'><h1>Cusp or core?</h1><p>Is the dark matter at the centre of a galaxy steep (a cusp) "
+            "or flat (a core)? Pick a galaxy on the left and follow the four steps.</p></div>", unsafe_allow_html=True)
+
+
+def step(n: int, title: str, text: str, where=st) -> None:
+    where.markdown(f"<div class='step'><span class='n'>{n}</span><div><h3>{title}</h3><p>{text}</p></div></div>",
+                unsafe_allow_html=True)
+
 
 with st.spinner("running the trained networks on this galaxy..."):
     info, s, fits, t_net, n_used = run(source, name, family, seed, r_min, with_fits)
 
 lo, med, hi = (float(x) for x in np.quantile(s["slopes"], [0.16, 0.5, 0.84]))
-cols = st.columns(5)
-cols[0].markdown(card("answer", badge(s["call"]), "needs 95% to decide"), unsafe_allow_html=True)
-cols[1].markdown(card("P(core)", f"{s['p_core']:.2f}", f"slope below {CORE_MAX_SLOPE} at 0.5 kpc"), unsafe_allow_html=True)
-cols[2].markdown(card("P(cusp)", f"{s['p_cusp']:.2f}", f"slope above {CUSP_MIN_SLOPE} at 0.5 kpc"), unsafe_allow_html=True)
-cols[3].markdown(card("slope at 0.5 kpc", f"{med:.2f}", f"68% range {lo:.2f} to {hi:.2f}"), unsafe_allow_html=True)
-truth = f"true slope {s['truth']['slope_05']:.2f}" if "truth" in s else f"{n_used} data points used"
-cols[4].markdown(card("galaxy", info["name"].replace("simulated ", "sim: ")[:26], truth), unsafe_allow_html=True)
-st.markdown(f"<p class='live'>computed live: 1002 posterior draws from the 3 trained networks in {t_net:.1f} s, "
-            f"{n_used} data points</p>", unsafe_allow_html=True)
+cols = st.columns(4)
+cols[0].markdown(card("answer", badge(s["call"]), "called only if 95% sure"), unsafe_allow_html=True)
+cols[1].markdown(card("chance of core", pct(s['p_core']), f"slope below {CORE_MAX_SLOPE}"), unsafe_allow_html=True)
+cols[2].markdown(card("chance of cusp", pct(s['p_cusp']), f"slope above {CUSP_MIN_SLOPE}"), unsafe_allow_html=True)
+truth = f"true slope {s['truth']['slope_05']:.2f}" if "truth" in s else f"likely range {lo:.2f} to {hi:.2f}"
+cols[3].markdown(card("slope at 0.5 kpc", f"{med:.2f}", truth), unsafe_allow_html=True)
+st.markdown(f"<p class='live'>{info['name']} &middot; {n_used} data points &middot; 1002 guesses from the trained model "
+            f"in {t_net:.1f} s</p>", unsafe_allow_html=True)
 
+c1, c2 = st.columns(2, gap="large")
+step(1, "What we measure", "How fast gas orbits at each distance from the centre (white dots). Stars and gas explain "
+     "part of it (faint lines); the rest must be dark matter. The sage band shows the curves the model finds possible.", c1)
+figures.show(c1, figures.rotation_curve(s))
+step(2, "What the model guesses", "1000 guesses of the dark matter slope at 0.5 kpc. Blue zone = core, purple zone = "
+     "cusp. Taller bars = more guesses. It answers only when 95% of the guesses agree, otherwise undecided."
+     + (" The outlines are two classic formula fits." if fits else ""), c2)
+figures.show(c2, figures.slope_distribution(s, fits))
+
+step(3, "The dark matter it found", "Left: how much dark matter there is at each radius. Right: how steep it is. "
+     "A curve that flattens towards the centre is a core, one that keeps rising is a cusp. The bands show the "
+     "uncertainty; the shaded strip is where there is data.")
 left, right = st.columns(2)
-figures.show(left, figures.rotation_curve(s))
-figures.show(right, figures.slope_distribution(s, fits))
 figures.show(left, figures.density_profile(s))
 figures.show(right, figures.slope_profile(s))
 
-st.markdown("### In 3D")
-tab_halo, tab_post = st.tabs(["the halo", "why is it uncertain?"])
-with tab_halo:
+step(4, "See the halo", "Each dot is a bit of dark matter, in a thin slice through the centre of the halo. "
+     "A cusp crowds the dots into the middle; a core spreads them out evenly. Dots inside the white ring (0.5 kpc) "
+     "are highlighted: compare this galaxy with the two textbook shapes.")
+st.plotly_chart(views3d.compare_figure(s), width="stretch")
+with st.expander("Rotate this galaxy's halo in 3D"):
     st.plotly_chart(views3d.halo_figure(s), width="stretch")
-    st.caption("Each point is placed so the point density follows the dark matter density the model inferred: "
-               "a cusp crowds points into the centre, a core spreads them out. The disk marks the observed radii "
-               "(hover for the model's rotation speed). Drag to rotate, scroll to zoom"
-               + ("; click 'true halo' in the legend to compare with the truth." if "truth" in s else "."))
-with tab_post:
-    st.plotly_chart(views3d.posterior_figure(s), width="stretch")
-    st.caption("All 1002 posterior draws. Heavier stars (higher M/L) leave less room for dark matter in the "
-               "centre, so slope and M/L trade off: the cloud is stretched, and that stretch is the uncertainty.")
 
 if fits:
-    st.markdown("### The same galaxy, fitted with one assumed shape")
+    st.markdown("### Why not just fit a formula?")
     fcols = st.columns(3)
-    fcols[0].markdown(card("network (no shape assumed)", badge(s["call"]), f"P(core) {s['p_core']:.2f}, P(cusp) {s['p_cusp']:.2f}"), unsafe_allow_html=True)
+    fcols[0].markdown(card("our model (no shape assumed)", badge(s["call"]), f"core {pct(s['p_core'])}, cusp {pct(s['p_cusp'])}"),
+                      unsafe_allow_html=True)
     for col, key, label in ((fcols[1], "nfw", "NFW fit (assumes a cusp)"), (fcols[2], "burkert", "Burkert fit (assumes a core)")):
         f = fits[key]
-        col.markdown(card(label, badge(f["call"]), f"P(core) {f['p_core']:.2f}, P(cusp) {f['p_cusp']:.2f}, "
-                          f"reduced chi2 {f['chi2_red']:.1f}"), unsafe_allow_html=True)
-    st.caption("Both fits are run live on the points shown (least squares, Laplace errors). Each tends to return the "
-               "shape it assumes, often confidently: that is the overconfidence the paper measures.")
+        col.markdown(card(label, badge(f["call"]), f"core {pct(f['p_core'])}, cusp {pct(f['p_cusp'])}"), unsafe_allow_html=True)
+    st.markdown("<p class='live'>Each formula mostly returns the shape it assumes, often with confidence. "
+                "Our model only answers when the data decide.</p>", unsafe_allow_html=True)
 
-if source == "sparc":
-    pre = core.precomputed_sparc(name)
-    st.markdown("### What else is known about this galaxy")
-    st.markdown("<p class='pre'>precomputed in the paper's runs (full MCMC takes minutes per galaxy, too slow to run live)</p>",
-                unsafe_allow_html=True)
-    pcols = st.columns(5)
-    for col, key, label in zip(pcols, ("mcmc_nfw", "mcmc_burkert", "mcmc_gnfw", "mcmc_gp"),
-                               ("MCMC NFW", "MCMC Burkert", "MCMC free slope", "Gaussian process")):
-        if key in pre:
-            col.markdown(card(label, badge(pre[key])), unsafe_allow_html=True)
-    if "hayashi_slope" in pre:
-        hs = pre["hayashi_slope"]
-        call = "core" if hs < CORE_MAX_SLOPE else ("cusp" if hs > CUSP_MIN_SLOPE else "undecided")
-        pcols[4].markdown(card("Hayashi et al. 2026", f"{hs:.2f}", f"their slope at 0.5 kpc ({call})"), unsafe_allow_html=True)
-    notes = []
-    if pre.get("flagged"):
-        notes.append("This galaxy is **flagged**: its curve is outside what the model was trained on, or the model cannot "
-                     "reproduce it. Treat the answer with care.")
-    if "constrained" in pre:
-        notes.append("The data **constrain** the slope here (posterior much narrower than the prior)." if pre["constrained"]
-                     else "The data do **not** constrain the slope much here: the answer leans on the prior.")
-    for n in notes:
-        st.markdown(n)
-
-with st.expander("What am I looking at?"):
+with st.expander("Try this"):
     st.markdown(
-        "- **Rotation curve:** how fast gas orbits at each radius (dots with error bars), the parts explained by stars "
-        "and gas (dashed), and the curves the model finds possible (bands).\n"
-        "- **Core or cusp:** the model's probability for the dark matter density slope at 0.5 kpc. Below 0.5 is a core "
-        "(flat centre), above 0.8 a cusp (rising centre). It only calls one when it is 95% sure.\n"
-        "- **Density profile:** the inferred dark matter density at every radius, with 68% and 95% bands. The shaded "
-        "strip marks radii with data; outside it the model extrapolates and the band widens.\n"
-        "- **How steep is the halo:** the same profile as a slope at every radius.\n"
-        "- **Try:** pick a simulated cusp, then slide 'hide the data inside' up to 1 kpc and watch the answer become "
-        "undecided: without inner data nobody can tell. Then compare with the NFW and Burkert fits.")
+        "- Choose **Simulated galaxy**, pick a cusp type such as NFW, and check the answer against the true slope.\n"
+        "- Slide **hide the data inside** up to 1 kpc: without points near the centre the answer becomes undecided, "
+        "because nobody can tell.")
 with st.expander("Limits of this model"):
     st.markdown(
-        "- It assumes gas moves on circular orbits. With strong non-circular motions it becomes overconfident, and its "
-        "warning flag does not catch that; all of its confident SPARC core calls depend on this assumption.\n"
-        "- It reports the slope at 0.5 kpc; for halo shapes it never saw, the rest of the profile is less reliable.\n"
-        "- Real galaxies are a consistency check, not ground truth.")
+        "- It assumes gas moves in circles. Real gas can also swirl, which can fake a core.\n"
+        "- It learned from simulated galaxies, so it is only as good as that simulator.\n"
+        "- For real galaxies there is no answer key; we compare with other studies instead.")
