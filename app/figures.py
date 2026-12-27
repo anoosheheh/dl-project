@@ -148,7 +148,7 @@ def slope_distribution(s: dict, fits: dict | None = None) -> go.Figure:
         c, _ = np.histogram(np.clip(fit["slopes"], 0, 2.5), bins=bins)
         label = "NFW fit" if name == "nfw" else "Burkert fit"
         fig.add_trace(go.Scatter(x=mid, y=100 * c / max(len(fit["slopes"]), 1), mode="lines", line_shape="hvh",
-                                 line=dict(color=LAVENDER if name == "nfw" else "#FFFFFF", width=1.6), name=label,
+                                 line=dict(color="#FFFFFF", width=1.6, dash="dash" if name == "nfw" else "solid"), name=label,
                                  hovertemplate=f"<b>{label}</b><br>slope %{{x:.2f}}<br>%{{y:.1f}}% of its guesses<br>"
                                                f"<i>assumes a {'cusp' if name == 'nfw' else 'core'} from the start</i><extra></extra>"))
     if "truth" in s:

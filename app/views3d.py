@@ -78,7 +78,7 @@ def halo_figure(s: dict, show: dict, n: int = 8000, r_max: float = 2.0) -> go.Fi
         lim = [-r_max, r_max]
         # a faint kpc grid, like a star chart, so size and depth read at a glance
         grid = dict(range=lim, showgrid=True, gridcolor="#3A3835", gridwidth=1, zeroline=False,
-                    showbackground=True, backgroundcolor="#26232A", showline=False, showspikes=False,
+                    showbackground=True, backgroundcolor="#2A2722", showline=False, showspikes=False,
                     tickvals=[-2, -1, 0, 1, 2], tickfont=dict(size=9, color="rgba(255,255,255,0.45)"),
                     title=dict(text="kpc", font=dict(size=10, color="rgba(255,255,255,0.45)")))
         fig.update_scenes(dict(xaxis=grid, yaxis=grid, zaxis=grid, bgcolor=BG, aspectmode="cube",

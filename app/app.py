@@ -222,7 +222,7 @@ step(1, "What we measure", "How fast gas orbits at each distance from the centre
 figures.show(c1, figures.rotation_curve(s))
 step(2, "What the model guesses", "1000 guesses of the dark matter slope at 0.5 kpc. Blue zone = core, purple zone = "
      "cusp. Taller bars = more guesses. It answers only when 95% of the guesses agree, otherwise undecided."
-     + (" The outlines are two classic formula fits." if fits else ""), c2,
+     + (" The white lines are two classic formula fits (dashed NFW, solid Burkert)." if fits else ""), c2,
      "This is a histogram: each bar counts how many guesses landed at that slope. A narrow pile inside one zone "
      "means sure; a wide spread across zones means undecided.")
 figures.show(c2, figures.slope_distribution(s, fits))
