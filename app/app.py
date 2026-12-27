@@ -168,10 +168,10 @@ left, right = st.columns(2)
 figures.show(left, figures.density_profile(s))
 figures.show(right, figures.slope_profile(s))
 
-step(4, "See the halo", "Each dot is a bit of dark matter, in a thin slice through the centre of the halo. "
-     "A cusp crowds the dots into the middle; a core spreads them out evenly. Dots inside the white ring (0.5 kpc) "
-     "are highlighted: compare this galaxy with the two textbook shapes.")
-st.plotly_chart(views3d.compare_figure(s), width="stretch")
+step(4, "See the shape", "Height = how much dark matter there is, from the edge (2 kpc) to the centre. A cusp keeps "
+     "rising into a sharp spike; a core levels off into a flat top. The middle one is this galaxy: which does it look "
+     "like? It shows the model's middle guess; the answer at the top says how sure it is. Drag to rotate.")
+st.plotly_chart(views3d.shape_figure(s), width="stretch")
 with st.expander("Rotate this galaxy's halo in 3D"):
     st.plotly_chart(views3d.halo_figure(s), width="stretch")
 

@@ -95,14 +95,14 @@ def posterior_figure(s: dict) -> go.Figure:
                    {"x": "inner slope at 0.5 kpc", "y": "log disk M/L", "z": "log distance factor"})
 
 
-def _slice(r_grid: np.ndarray, rho: np.ndarray, r_max: float, n: int, rng: np.random.Generator, depth: float = 0.5):
+def _slice(r_grid: np.ndarray, rho: np.ndarray, r_max: float, n: int, rng: np.random.Generator, depth: float = 0.3):
     """a thin slab through the centre of the halo, seen face on: x, y of the points with |z| < depth."""
     xyz, _ = halo_points(r_grid, rho, r_max, n, rng)
     keep = np.abs(xyz[:, 2]) < depth
     return xyz[keep, 0], xyz[keep, 1]
 
 
-def compare_figure(s: dict, n: int = 9000, r_max: float = 3.0) -> go.Figure:
+def compare_figure(s: dict, n: int = 12000, r_max: float = 2.0) -> go.Figure:
     """this galaxy between a textbook cusp (nfw, r_s = 5 kpc) and a textbook core (burkert, r_0 = 2 kpc).
     same number of points in each; the dots inside 0.5 kpc are highlighted."""
     from plotly.subplots import make_subplots
@@ -117,9 +117,9 @@ def compare_figure(s: dict, n: int = 9000, r_max: float = 3.0) -> go.Figure:
         x, y = _slice(r, rho, r_max, n, rng)
         inner = np.hypot(x, y) < CLASSIFY_RADIUS_KPC
         fig.add_trace(go.Scattergl(x=x[~inner], y=y[~inner], mode="markers", showlegend=False, hoverinfo="skip",
-                                   marker=dict(size=3, color=LAVENDER, opacity=0.6)), row=1, col=i)
+                                   marker=dict(size=2, color=LAVENDER, opacity=0.7)), row=1, col=i)
         fig.add_trace(go.Scattergl(x=x[inner], y=y[inner], mode="markers", showlegend=False, hoverinfo="skip",
-                                   marker=dict(size=3, color=SAGE, opacity=0.95)), row=1, col=i)
+                                   marker=dict(size=2, color=SAGE, opacity=0.9)), row=1, col=i)
         fig.add_trace(go.Scatter(x=CLASSIFY_RADIUS_KPC * np.cos(t), y=CLASSIFY_RADIUS_KPC * np.sin(t), mode="lines",
                                  showlegend=False, hoverinfo="skip", line=dict(color="#FFFFFF", width=1.5)), row=1, col=i)
         fig.add_annotation(text=f"{inner.mean():.0%} of dots inside the ring", x=0, y=-r_max * 1.12, showarrow=False,
@@ -130,4 +130,40 @@ def compare_figure(s: dict, n: int = 9000, r_max: float = 3.0) -> go.Figure:
         fig.update_yaxes(range=[-r_max * 1.25, r_max * 1.05], row=1, col=i)
     fig.update_annotations(font=dict(family=FONT["family"], color=SAGE, size=16), selector=dict(y=1.0))
     fig.update_layout(paper_bgcolor=BG, plot_bgcolor=BG, font=FONT, height=420, margin=dict(l=0, r=0, t=40, b=0))
+    return fig
+
+
+def _surface(r_grid: np.ndarray, rho: np.ndarray, r_max: float):
+    """the density as a height map over the disk plane: log10 rho relative to its value at r_max."""
+    r = np.geomspace(0.02, r_max, 70)
+    phi = np.linspace(0, 2 * np.pi, 72)
+    rr, pp = np.meshgrid(r, phi)
+    logd = np.interp(np.log10(r), np.log10(r_grid), np.log10(rho))
+    z = np.tile(logd - logd[-1], (phi.size, 1))
+    return rr * np.cos(pp), rr * np.sin(pp), z
+
+
+def shape_figure(s: dict, r_max: float = 2.0) -> go.Figure:
+    """a textbook cusp, this galaxy and a textbook core as 3d height maps: a cusp is a spike, a core a flat top."""
+    from plotly.subplots import make_subplots
+    r = s["r_grid"]
+    cusp = 1 / ((r / 5.0) * (1 + r / 5.0) ** 2)
+    core_ = 1 / ((1 + r / 2.0) * (1 + (r / 2.0) ** 2))
+    call = s["call"].upper()
+    panels = (("a typical cusp: a spike", cusp, LAVENDER), (f"this galaxy: {call}", s["density"]["median"], SAGE),
+              ("a typical core: a flat top", core_, BLUE))
+    fig = make_subplots(rows=1, cols=3, specs=[[{"type": "scene"}] * 3], subplot_titles=[p[0] for p in panels],
+                        horizontal_spacing=0.01)
+    surfaces = [_surface(r, rho, r_max) for _, rho, _ in panels]
+    top = max(float(z.max()) for _, _, z in surfaces)
+    for i, ((_, _, colour), (x, y, z)) in enumerate(zip(panels, surfaces), start=1):
+        fig.add_trace(go.Surface(x=x, y=y, z=z, colorscale=[[0, colour], [1, colour]], showscale=False, hoverinfo="skip",
+                                 lighting=dict(ambient=0.55, diffuse=0.8, specular=0.15, roughness=0.6),
+                                 lightposition=dict(x=100, y=200, z=300)), row=1, col=i)
+        hidden = dict(showticklabels=False, showgrid=False, zeroline=False, showbackground=False, title="")
+        fig.update_scenes(dict(xaxis=hidden, yaxis=hidden, zaxis=dict(hidden, range=[0, top * 1.05]),
+                               aspectmode="manual", aspectratio=dict(x=1, y=1, z=0.9),
+                               camera=dict(eye=dict(x=1.5, y=1.5, z=0.75)), bgcolor=BG), row=1, col=i)
+    fig.update_annotations(font=dict(family=FONT["family"], color=SAGE, size=16))
+    fig.update_layout(paper_bgcolor=BG, font=FONT, height=430, margin=dict(l=0, r=0, t=40, b=0))
     return fig
