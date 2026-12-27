@@ -60,6 +60,7 @@ def halo_figure(s: dict, show: dict, n: int = 8000, r_max: float = 2.0) -> go.Fi
     t = np.linspace(0, 2 * np.pi, 120)
     for i, (name, rho) in enumerate(clouds, start=1):
         xyz, _ = halo_points(r, rho, r_max, n, np.random.default_rng(i))
+        xyz = np.round(xyz, 3)
         inside = np.linalg.norm(xyz, axis=1) < CLASSIFY_RADIUS_KPC
         if not show.get("centre"):
             inside = np.zeros(len(xyz), dtype=bool)
@@ -109,12 +110,12 @@ def posterior_figure(s: dict) -> go.Figure:
 
 def _surface(r_grid: np.ndarray, rho: np.ndarray, r_max: float):
     """the density as a height map over the disk plane: log10 rho relative to its value at r_max."""
-    r = np.geomspace(0.05, r_max, 70)
-    phi = np.linspace(0, 2 * np.pi, 72)
+    r = np.geomspace(0.05, r_max, 46)  # fewer grid points: same look, a much lighter page
+    phi = np.linspace(0, 2 * np.pi, 49)
     rr, pp = np.meshgrid(r, phi)
     logd = np.interp(np.log10(r), np.log10(r_grid), np.log10(rho))
     z = np.tile(logd - logd[-1], (phi.size, 1))
-    return rr * np.cos(pp), rr * np.sin(pp), z
+    return np.round(rr * np.cos(pp), 3), np.round(rr * np.sin(pp), 3), np.round(z, 3)
 
 
 def shape_kind(slope: float) -> tuple[str, str]:

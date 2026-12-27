@@ -43,7 +43,20 @@ def css() -> str:
     .hero h1 {font-size:2.5rem; font-weight:700; margin:0; color:#C8C693;}
     .hero p {color:rgba(255,255,255,0.7); font-size:1.05rem; margin:0.3rem 0 1rem 0;}
     /* calm, like the slides: no filled boxes, no rounded corners, one thin rule above each number */
-    [data-testid="stSidebar"] {background:#23201B; border-right:1px solid rgba(255,255,255,0.12);}
+    /* sidebar: a darker plain panel, square controls, quiet labels */
+    [data-testid="stSidebar"] {background:#191713 !important; border-right:1px solid rgba(255,255,255,0.08);}
+    [data-testid="stSidebarUserContent"] {padding-top:1.2rem !important; padding-bottom:1rem !important;}
+    [data-testid="stSidebarHeader"] {height:2rem; min-height:2rem; padding:0.5rem 1rem 0 1rem;}
+    [data-testid="stSidebar"] h3 {font-size:0.78rem !important; text-transform:uppercase; letter-spacing:0.12em;
+        color:#C8C693 !important; margin:0.9rem 0 0.3rem 0 !important; padding:0 !important;}
+    [data-testid="stSidebar"] [data-baseweb="select"] > div {background:#23201B; border-color:rgba(255,255,255,0.18);}
+    [data-testid="stSelectbox"] *, [data-baseweb="popover"] * {border-radius:0 !important;}
+    [data-testid="stSidebar"] [data-testid^="stBaseButton"] {border-radius:0; background:transparent; border:1px solid rgba(255,255,255,0.25);}
+    [data-testid="stSidebar"] [data-testid^="stBaseButton"]:hover {border-color:#C8C693; color:#C8C693;}
+    [data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button, [data-testid="stSidebar"] [data-testid="stTooltipIcon"] button,
+    [data-testid="stSidebar"] [data-testid="stTooltipHoverTarget"] {border:none !important; background:transparent !important;}
+    [data-testid="stSidebar"] hr {border-color:rgba(255,255,255,0.08); margin:0.8rem 0;}
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {color:rgba(255,255,255,0.5); line-height:1.4;}
     .card {border-top:1px solid rgba(255,255,255,0.18); padding:0.7rem 0 0 0; display:flex; flex-direction:column;}
     .card .k {color:rgba(255,255,255,0.6); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; line-height:1rem;}
     .card .v {color:rgba(255,255,255,0.92); font-size:1.55rem; font-weight:600; line-height:2.4rem; height:2.4rem; margin-top:0.35rem;
@@ -51,7 +64,7 @@ def css() -> str:
     .card .s {color:rgba(255,255,255,0.6); font-size:0.8rem; line-height:1.1rem; margin-top:0.15rem;
               white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
     .badge {font-weight:700; font-size:1.35rem; text-transform:uppercase; letter-spacing:0.04em; color:#C8C693;}
-    .step {display:flex; gap:1rem; align-items:flex-start; margin:2.2rem 0 0.6rem 0; min-height:6.5rem;}
+    .step {display:flex; gap:1rem; align-items:flex-start; margin:2.2rem 0 0.6rem 0; min-height:8.6rem;}
     .step .n {flex:none; width:2.2rem; height:2.2rem; border-radius:50%; background:#7C67A0; color:#23201B;
               font-weight:700; display:flex; align-items:center; justify-content:center; margin-top:0.2rem;}
     .step h3 {margin:0; padding:0; font-size:1.35rem;}
@@ -73,6 +86,7 @@ def css() -> str:
     [data-testid="stHeaderActionElements"], .head h3 a, .step h3 a {display:none !important;}
     .key {text-align:center; color:rgba(255,255,255,0.7); font-size:0.85rem; margin:-0.4rem 0 0.4rem 0;}
     .key i {display:inline-block; width:0.7rem; height:0.7rem; margin:0 0.35rem 0 0.9rem; vertical-align:-0.05rem;}
+    .q.r:hover::after {left:auto; right:0;}
     .head {display:flex; align-items:center; margin:2rem 0 0.4rem 0;}
     .head h3 {margin:0; padding:0;}
     .glossary dt {color:#C8C693; font-weight:600; margin-top:0.5rem;}
@@ -111,17 +125,31 @@ def run(source: str, name: str, family: Family, seed: int, r_min: float, with_fi
     return info, summary, fits, t_net, int(data["n_points"][0])
 
 
-def q(tip: str) -> str:
-    """a small ? that shows a plain explanation on hover."""
-    return f"<span class='q' data-tip='{html.escape(tip, quote=True)}'>?</span>"
+def q(tip: str, right: bool = False) -> str:
+    """a small ? that shows a plain explanation on hover. right=True opens it to the left, for the right edge."""
+    return f"<span class='q{' r' if right else ''}' data-tip='{html.escape(tip, quote=True)}'>?</span>"
 
 
 def heading(title: str, tip: str) -> None:
     st.markdown(f"<div class='head'><h3>{title}</h3>{q(tip)}</div>", unsafe_allow_html=True)
 
 
-def card(label: str, value: str, sub: str = "", tip: str = "") -> str:
-    label = label + (q(tip) if tip else "")
+@st.cache_data(show_spinner=False, max_entries=32)
+def charts(source: str, name: str, family: Family, seed: int, r_min: float, with_fits: bool) -> dict:
+    """the plotly figures for one setting, built once and reused on every rerun (clicks, checkboxes)."""
+    _, s, fits, _, _ = run(source, name, family, seed, r_min, with_fits)
+    return {"rotation": figures.rotation_curve(s), "guesses": figures.slope_distribution(s, fits),
+            "density": figures.density_profile(s), "slope": figures.slope_profile(s), "shape": views3d.shape_figure(s)}
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def halo_chart(source: str, name: str, family: Family, seed: int, r_min: float, with_fits: bool, layers: tuple):
+    _, s, _, _, _ = run(source, name, family, seed, r_min, with_fits)
+    return views3d.halo_figure(s, dict(layers))
+
+
+def card(label: str, value: str, sub: str = "", tip: str = "", right: bool = False) -> str:
+    label = label + (q(tip, right) if tip else "")
     return f"<div class='card'><div class='k'>{label}</div><div class='v'>{value}</div><div class='s'>{sub}</div></div>"
 
 
@@ -185,14 +213,15 @@ with st.expander("New here? The key words in one minute"):
 </dl>""", unsafe_allow_html=True)
 
 
-def step(n: int, title: str, text: str, where=st, tip: str = "") -> None:
-    title = f"<span style='display:inline-flex;align-items:center'>{title}{q(tip) if tip else ''}</span>"
+def step(n: int, title: str, text: str, where=st, tip: str = "", right: bool = False) -> None:
+    title = f"<span style='display:inline-flex;align-items:center'>{title}{q(tip, right) if tip else ''}</span>"
     where.markdown(f"<div class='step'><span class='n'>{n}</span><div><h3>{title}</h3><p>{text}</p></div></div>",
                 unsafe_allow_html=True)
 
 
 with st.spinner("running the trained networks on this galaxy..."):
     info, s, fits, t_net, n_used = run(source, name, family, seed, r_min, with_fits)
+    figs = charts(source, name, family, seed, r_min, with_fits)
 
 lo, med, hi = (float(x) for x in np.quantile(s["slopes"], [0.16, 0.5, 0.84]))
 cols = st.columns(4)
@@ -210,7 +239,7 @@ cols[2].markdown(card("chance of cusp", pct(s['p_cusp']), f"slope above {CUSP_MI
 truth = f"true slope {s['truth']['slope_05']:.2f}" if "truth" in s else f"likely range {lo:.2f} to {hi:.2f}"
 cols[3].markdown(card("slope at 0.5 kpc", f"{med:.2f}", truth,
                               "The middle guess. 0 means flat, 1 is the classic cusp. The likely range holds the middle "
-                              "68% of the guesses (for a simulated galaxy we show the true value instead)."), unsafe_allow_html=True)
+                              "68% of the guesses (for a simulated galaxy we show the true value instead).", right=True), unsafe_allow_html=True)
 st.markdown(f"<p class='live'>{info['name']} &middot; {n_used} data points &middot; 1002 guesses from the trained model "
             f"in {t_net:.1f} s{q('3 copies of the network, trained from different random starts, give 334 guesses each. Pooling them makes the answer more stable.')}</p>", unsafe_allow_html=True)
 
@@ -219,13 +248,13 @@ step(1, "What we measure", "How fast gas orbits at each distance from the centre
      "part of it (faint lines); the rest must be dark matter. The sage band shows the curves the model finds possible.", c1,
      "Error bars on the dots show how unsure each measurement is. Gas and stars are known from light, but how heavy "
      "the stars are (M/L) is not, so the model guesses that too.")
-figures.show(c1, figures.rotation_curve(s))
+figures.show(c1, figs["rotation"])
 step(2, "What the model guesses", "1000 guesses of the dark matter slope at 0.5 kpc. Blue zone = core, purple zone = "
      "cusp. Taller bars = more guesses. It answers only when 95% of the guesses agree, otherwise undecided."
      + (" The white lines are two classic formula fits (dashed NFW, solid Burkert)." if fits else ""), c2,
      "This is a histogram: each bar counts how many guesses landed at that slope. A narrow pile inside one zone "
-     "means sure; a wide spread across zones means undecided.")
-figures.show(c2, figures.slope_distribution(s, fits))
+     "means sure; a wide spread across zones means undecided.", right=True)
+figures.show(c2, figs["guesses"])
 
 step(3, "The dark matter it found", "Left: how much dark matter there is at each radius. Right: how steep it is. "
      "A curve that flattens towards the centre is a core, one that keeps rising is a cusp. The bands show the "
@@ -233,15 +262,15 @@ step(3, "The dark matter it found", "Left: how much dark matter there is at each
      tip="Density = how much dark matter per volume. Slope = how fast that density rises toward the centre. Outside "
          "the shaded strip there are no measured points, so the bands get wider there.")
 left, right = st.columns(2)
-figures.show(left, figures.density_profile(s))
-figures.show(right, figures.slope_profile(s))
+figures.show(left, figs["density"])
+figures.show(right, figs["slope"])
 
 step(4, "See the shape", "Height = how much dark matter there is, from 2 kpc in to the centre. A cusp rises into a "
      "sharp spike; a core levels off into a flat top. On the right are this galaxy's steepest and flattest likely "
      "shapes (95% of the guesses lie between them). The white ring is 0.5 kpc, where the call is made. Drag to rotate.",
      tip="Steepest likely = the guess steeper than 95% of the others; flattest likely = flatter than 95%. If both "
          "look the same kind, the model is sure.")
-st.plotly_chart(views3d.shape_figure(s), width="stretch", config={"displayModeBar": False})
+figures.show(st, figs["shape"])
 st.markdown("<p class='key'><i style='background:#34369B'></i>core-like<i style='background:#7C67A0'></i>cusp-like"
             "<i style='background:#C8C693'></i>in between<i style='border:2px solid #FFFFFF;border-radius:50%;"
             "width:0.6rem;height:0.6rem'></i>0.5 kpc</p>", unsafe_allow_html=True)
@@ -262,17 +291,23 @@ st.markdown("<p class='live' style='padding-top:0'>Each dot is a bit of this gal
             "more dark matter, the dots are more crowded. Yellow dots are in the centre (inside 0.5 kpc), where cusp or "
             "core is decided. A cusp packs them into a tight knot at the very middle, a core spreads them evenly. "
             "Drag to rotate, scroll to zoom.</p>", unsafe_allow_html=True)
-opts = [("centre", "highlight the centre", True), ("data", "show where we measured", False)]
-if "truth" in s:
-    opts.append(("truth", "show the true halo next to it", False))
-boxes = st.columns([1] * len(opts) + [4 - len(opts)])
-tips = {"centre": "Colour the dots inside 0.5 kpc yellow, the region where cusp or core is decided.",
-        "data": "Dotted rings at the radii where the telescope measured speeds. Few rings near the middle means the "
-                "centre is poorly measured.",
-        "truth": "The real halo we put into this simulated galaxy, to compare with what the model found."}
-show = {key: box.checkbox(label, value=on, key=f"layer_{key}", help=tips[key])
-        for box, (key, label, on) in zip(boxes, opts)}
-st.plotly_chart(views3d.halo_figure(s, show), width="stretch", config={"displayModeBar": False})
+@st.fragment
+def explore() -> None:
+    """the 3d cloud and its checkboxes: ticking a box reruns only this part of the page."""
+    opts = [("centre", "highlight the centre", True), ("data", "show where we measured", False)]
+    if "truth" in s:
+        opts.append(("truth", "show the true halo next to it", False))
+    boxes = st.columns([1] * len(opts) + [4 - len(opts)])
+    tips = {"centre": "Colour the dots inside 0.5 kpc yellow, the region where cusp or core is decided.",
+            "data": "Dotted rings at the radii where the telescope measured speeds. Few rings near the middle means the "
+                    "centre is poorly measured.",
+            "truth": "The real halo we put into this simulated galaxy, to compare with what the model found."}
+    show = {key: box.checkbox(label, value=on, key=f"layer_{key}", help=tips[key])
+            for box, (key, label, on) in zip(boxes, opts)}
+    figures.show(st, halo_chart(source, name, family, seed, r_min, with_fits, tuple(sorted(show.items()))))
+
+
+explore()
 
 if fits:
     heading("Why not just fit a formula?", "Many papers fit one fixed formula. NFW can only make a cusp and Burkert "

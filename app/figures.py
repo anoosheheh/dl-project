@@ -19,7 +19,7 @@ W_SOFT, W_MUTED, GRID = "rgba(255,255,255,0.86)", "rgba(255,255,255,0.6)", "rgba
 FONT = dict(family="Space Grotesk, sans-serif", color=W_SOFT, size=12)
 BAND95, BAND68 = "rgba(200,198,147,0.18)", "rgba(200,198,147,0.38)"
 CORE_ZONE, CUSP_ZONE, DATA_ZONE = "rgba(52,54,155,0.35)", "rgba(124,103,160,0.25)", "rgba(255,255,255,0.05)"
-HEIGHT = 380
+HEIGHT = 430
 
 
 def show(col, fig) -> None:
@@ -31,12 +31,13 @@ def _layout(fig: go.Figure, title: str, x: str, y: str, logx=False, logy=False) 
                 title_font=dict(size=12), showspikes=False)
     fig.update_layout(
         title=dict(text=title, x=0.5, xanchor="center", font=dict(color=SAGE, size=15)),
-        paper_bgcolor=BG, plot_bgcolor=BG, font=FONT, height=HEIGHT, margin=dict(l=60, r=15, t=45, b=50),
+        paper_bgcolor=BG, plot_bgcolor=BG, font=FONT, height=HEIGHT, margin=dict(l=60, r=15, t=40, b=105),
         hovermode="closest", hoverlabel=dict(bgcolor=BG, bordercolor=W_MUTED, font=dict(family=FONT["family"], color="#FFFFFF", size=12)),
-        legend=dict(orientation="h", x=0, y=1.0, yanchor="bottom", bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
+        # legend under the x label, so it never runs into the title in a narrow column
+        legend=dict(orientation="h", x=0.5, xanchor="center", y=-0.22, yanchor="top", bgcolor="rgba(0,0,0,0)", font=dict(size=11)),
         xaxis=dict(axis, title=x, type="log" if logx else "linear", **({"dtick": 1} if logx else {})),
         yaxis=dict(axis, title=y, type="log" if logy else "linear", **({"dtick": 1} if logy else {})))
-    fig.update_layout(title_y=0.98, legend_y=1.0)
+    fig.update_layout(title_y=0.97)
     return fig
 
 
@@ -156,7 +157,7 @@ def slope_distribution(s: dict, fits: dict | None = None) -> go.Figure:
         fig.add_annotation(x=s["truth"]["slope_05"], y=1, yref="paper", text="true", showarrow=False, yanchor="bottom",
                            font=dict(size=10, color="#FFFFFF"))
     top = float(share.max()) * 1.35
-    for x, text in ((0.03, "core"), (1.65, "cusp")):
+    for x, text in ((0.31, "core"), (1.65, "cusp")):  # core label right of the burkert spike
         fig.add_annotation(x=x, y=top * 0.93, text=text, showarrow=False, xanchor="left" if x < 1 else "center",
                            font=dict(size=11, color=W_SOFT))
     _layout(fig, "core or cusp?", "slope at 0.5 kpc", "share of guesses (%)")
