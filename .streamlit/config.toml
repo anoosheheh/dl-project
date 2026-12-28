@@ -3,7 +3,7 @@ base = "dark"
 primaryColor = "#7C67A0"
 backgroundColor = "#23201B"
 secondaryBackgroundColor = "#3F2646"
-textColor = "#C8C693"
+textColor = "#FFFFFF"
 font = "sans serif"
 
 [server]
